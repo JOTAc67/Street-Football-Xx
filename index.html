@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -79,19 +80,16 @@ h1{font-size:18px;color:#f4d03f;margin:3px}
 </head>
 <body>
 
-<!-- LOBBY -->
 <section id="lobby">
  <div class="topbar">
   <div class="logo">STREET <span>FOOTBALL</span></div>
   <div class="coins">🪙 <b id="coins">100</b></div>
  </div>
  <div class="tagline">THE STREETS ARE YOURS</div>
-
  <div class="hero">
   <h1>SEU CAMINHO.<br>SUA HISTÓRIA.</h1>
   <p>Construa sua carreira. Evolua. Domine as ruas.</p>
  </div>
-
  <div class="player-stage">
   <div class="avatar">
    <div class="hair" id="avatarHair"></div>
@@ -103,7 +101,6 @@ h1{font-size:18px;color:#f4d03f;margin:3px}
   </div>
   <div class="player-label">SEU JOGADOR • STREET LEGEND</div>
  </div>
-
  <div class="profile">
   <div class="profile-top">
    <div>
@@ -123,7 +120,6 @@ h1{font-size:18px;color:#f4d03f;margin:3px}
    <div class="stat"><b id="physical">60</b><span>FÍSICO</span></div>
   </div>
  </div>
-
  <div class="menu">
   <button class="play" onclick="startMatch()">▶ JOGAR<span>PARTIDA 5 CONTRA 5</span></button>
   <button onclick="openShop()">🛒 LOJA<span>Uniformes e itens</span></button>
@@ -133,7 +129,6 @@ h1{font-size:18px;color:#f4d03f;margin:3px}
  </div>
 </section>
 
-<!-- PARTIDA -->
 <section id="gameScreen" class="hidden">
  <header>
   <h1>STREET FOOTBALL 5v5</h1>
@@ -160,7 +155,6 @@ h1{font-size:18px;color:#f4d03f;margin:3px}
 <div id="modal" class="hidden">
  <div class="modal-box" id="modalContent"></div>
 </div>
-
 <div id="matchEnd" class="hidden">
  <div class="endbox">
   <h2>FIM DE PARTIDA</h2>
@@ -226,10 +220,10 @@ function openShop(){
   {name:"Roxo neon",price:100,color:"#9b59ff"},
   {name:"Verde tóxico",price:120,color:"#50db83"}
  ];
+ window.shopItems=items;
  openModal(`<h2>🛒 STREET STORE</h2><p>Escolha seu uniforme. Os itens comprados ficam disponíveis para equipar.</p>
  ${items.map((it,i)=>`<div class="item"><span><b style="color:${it.color}">●</b> ${it.name}</span><button onclick="buyShirt(${i})">${profile.owned.includes(it.name)?"EQUIPAR":it.price+" 🪙"}</button></div>`).join("")}
  <button class="close" onclick="closeModal()">VOLTAR</button>`);
- window.shopItems=items;
 }
 function buyShirt(i){
  let it=window.shopItems[i];
@@ -272,32 +266,6 @@ function showProfile(){
 function showHelp(){
  openModal(`<h2>⚙️ CONTROLES</h2><p>Use as setas para movimentar seu jogador. PASSE para tocar a bola, CHUTE para finalizar e CARRINHO para tentar desarmar.</p><p>O jogo está em modo local contra inteligência artificial. O multiplayer online será uma etapa futura.</p><button class="close" onclick="closeModal()">VOLTAR</button>`);
 }
-function startMatch(){
- closeModal();
- document.getElementById("lobby").classList.add("hidden");
- document.getElementById("gameScreen").classList.remove("hidden");
- document.getElementById("matchEnd").classList.add("hidden");
- resetPositions();
- scoreA=0;scoreB=0;remaining=90;message="A partida começou!";
- matchRunning=true;
- cameraUpdate();
-}
-function returnLobby(){
- matchRunning=false;
- document.getElementById("matchEnd").classList.add("hidden");
- document.getElementById("gameScreen").classList.add("hidden");
- document.getElementById("lobby").classList.remove("hidden");
- refreshProfile();
-}
-function finishMatch(){
- if(!matchRunning)return;
- matchRunning=false;
- let reward="Você ganhou 35 XP e 35 moedas!";
- document.getElementById("finalScore").textContent=`AZUL ${scoreA} x ${scoreB} VERMELHO`;
- document.getElementById("rewardText").textContent=reward;
- addProgress();
- document.getElementById("matchEnd").classList.remove("hidden");
-}
 
 /* MOTOR DO JOGO */
 const canvas=document.getElementById("game");
@@ -317,9 +285,13 @@ function norm(x,y){
  return d?{x:x/d,y:y/d}:{x:0,y:0};
 }
 function player(x,y,team,keeper=false){
- return {x,y,vx:0,vy:0,team,keeper,
- speed:keeper?115:140,r:keeper?20:17,
- anim:Math.random()*5,tackle:0,tackleCD:0,saveCD:0,dive:0};
+ return {
+  x,y,vx:0,vy:0,team,keeper,
+  speed:keeper?115:140,r:keeper?20:17,
+  anim:Math.random()*5,tackle:0,tackleCD:0,
+  saveCD:0,dive:0,faceX:team==="blue"?1:-1,
+  faceY:0,slideX:0,slideY:0,knocked:0
+ };
 }
 const blue=[
  player(100,720,"blue",true),
@@ -339,9 +311,29 @@ const controlled=blue[2];
 let ball={x:1200,y:720,vx:0,vy:0,r:11,owner:null};
 
 function move(p,dx,dy,dt){
+ if(p.knocked>0){
+  p.knocked=Math.max(0,p.knocked-dt);
+  p.vx*=Math.pow(.08,dt);
+  p.vy*=Math.pow(.08,dt);
+  p.x+=p.vx*dt;p.y+=p.vy*dt;
+  p.x=clamp(p.x,30,W-30);p.y=clamp(p.y,30,H-30);
+  return;
+ }
+ if(p.tackle>0){
+  p.tackle=Math.max(0,p.tackle-dt);
+  p.vx=p.slideX*235;
+  p.vy=p.slideY*235;
+  p.x+=p.vx*dt;p.y+=p.vy*dt;
+  p.x=clamp(p.x,30,W-30);p.y=clamp(p.y,30,H-30);
+  return;
+ }
  let n=norm(dx,dy),acceleration=520;
- if(n.x||n.y){p.vx+=n.x*acceleration*dt;p.vy+=n.y*acceleration*dt}
- else{p.vx*=Math.pow(.10,dt);p.vy*=Math.pow(.10,dt)}
+ if(n.x||n.y){
+  p.faceX=n.x;p.faceY=n.y;
+  p.vx+=n.x*acceleration*dt;p.vy+=n.y*acceleration*dt;
+ }else{
+  p.vx*=Math.pow(.10,dt);p.vy*=Math.pow(.10,dt);
+ }
  let speed=Math.hypot(p.vx,p.vy);
  if(speed>p.speed){p.vx=p.vx/speed*p.speed;p.vy=p.vy/speed*p.speed}
  p.x+=p.vx*dt;p.y+=p.vy*dt;
@@ -372,7 +364,8 @@ function field(){
 function drawPlayer(p){
  ctx.save();ctx.translate(p.x,p.y);
  let swing=Math.sin(p.anim)*6;
- if(Math.hypot(p.vx,p.vy)<10)swing=0;
+ if(Math.hypot(p.vx,p.vy)<10||p.knocked>0)swing=0;
+ if(p.knocked>0)ctx.rotate(Math.PI/2);
  ctx.fillStyle="#0005";ctx.beginPath();ctx.ellipse(0,14,20,8,0,0,7);ctx.fill();
  ctx.strokeStyle="#202020";ctx.lineWidth=8;ctx.lineCap="round";
  ctx.beginPath();ctx.moveTo(-6,7);ctx.lineTo(-8+swing,21);ctx.moveTo(6,7);ctx.lineTo(8-swing,21);ctx.stroke();
@@ -391,55 +384,124 @@ function drawPlayer(p){
  ctx.restore();
 }
 function drawBall(){
+ ctx.fillStyle="#0005";ctx.beginPath();ctx.ellipse(ball.x+2,ball.y+5,12,6,0,0,7);ctx.fill();
  ctx.fillStyle="white";ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,7);ctx.fill();
  ctx.strokeStyle="#222";ctx.lineWidth=2;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(ball.x-6,ball.y-4);ctx.lineTo(ball.x+6,ball.y+4);ctx.moveTo(ball.x+5,ball.y-6);ctx.lineTo(ball.x-5,ball.y+6);ctx.stroke();
 }
-function possess(p){ball.owner=p;ball.vx=0;ball.vy=0}
+function possess(p){
+ ball.owner=p;ball.vx=0;ball.vy=0;
+}
+function dropBall(p,impulseX,impulseY){
+ ball.owner=null;
+ ball.x=p.x+p.faceX*20;
+ ball.y=p.y+p.faceY*20;
+ ball.vx=impulseX;
+ ball.vy=impulseY;
+}
 function release(p,power,tx,ty){
- let d=norm(tx-p.x,ty-p.y);ball.owner=null;
+ let d=norm(tx-p.x,ty-p.y);
+ if(!d.x&&!d.y)d={x:p.faceX,y:p.faceY};
+ ball.owner=null;
  ball.x=p.x+d.x*27;ball.y=p.y+d.y*27;
- ball.vx=d.x*power;ball.vy=d.y*power;
+ ball.vx=d.x*power+p.vx*.25;
+ ball.vy=d.y*power+p.vy*.25;
 }
 function passBall(){
  if(ball.owner!==controlled){
-  if(!ball.owner&&dist(controlled,ball)<36)possess(controlled);else return;
+  if(!ball.owner&&dist(controlled,ball)<40)possess(controlled);
+  else return;
  }
  if(passCD>0)return;
- let mates=blue.filter(p=>p!==controlled&&!p.keeper);
- let target=mates.sort((a,b)=>dist(a,ball)-dist(b,ball))[0];
- if(target){release(controlled,400,target.x,target.y);passCD=.5;message="Passe realizado!"}
+ let mates=blue.filter(p=>p!==controlled&&!p.keeper&&!p.knocked);
+ let forward=mates.filter(p=>(p.x-controlled.x)*controlled.faceX+(p.y-controlled.y)*controlled.faceY>-40);
+ let choices=forward.length?forward:mates;
+ let target=choices.sort((a,b)=>dist(a,controlled)-dist(b,controlled))[0];
+ if(target){
+  release(controlled,390,target.x,target.y);
+  passCD=.45;message="PASSE REALIZADO!";
+ }
 }
 function shootBall(){
  if(ball.owner!==controlled){
-  if(!ball.owner&&dist(controlled,ball)<36)possess(controlled);else return;
+  if(!ball.owner&&dist(controlled,ball)<40)possess(controlled);
+  else return;
  }
  if(shotCD>0)return;
- let d=direction();if(!d.x&&!d.y)d={x:1,y:0};
+ let d=direction();
+ if(!d.x&&!d.y)d={x:controlled.faceX,y:controlled.faceY};
+ let goalX=controlled.x<W/2?W:0;
+ if(Math.abs(d.x)<.25)d=norm(goalX-controlled.x,720-controlled.y);
  release(controlled,590,controlled.x+d.x*500,controlled.y+d.y*500);
  shotCD=.7;message="CHUTE!";
 }
 function tackle(){
- if(tackleCD>0)return;
- tackleCD=1.1;controlled.tackle=.38;
+ if(tackleCD>0||controlled.knocked>0)return;
+ tackleCD=1.15;
  let d=direction();
  if(!d.x&&!d.y){
   if(ball.owner&&ball.owner.team==="red")d=norm(ball.owner.x-controlled.x,ball.owner.y-controlled.y);
   else d=norm(ball.x-controlled.x,ball.y-controlled.y);
  }
- controlled.vx=d.x*260;controlled.vy=d.y*260;message="CARRINHO!";
- let enemy=red.filter(p=>!p.keeper&&dist(p,controlled)<58)
- .sort((a,b)=>dist(a,controlled)-dist(b,controlled))[0];
- if(enemy&&ball.owner===enemy){
+ if(!d.x&&!d.y)d={x:controlled.faceX,y:controlled.faceY};
+ controlled.slideX=d.x;controlled.slideY=d.y;
+ controlled.faceX=d.x;controlled.faceY=d.y;
+ controlled.tackle=.42;
+ controlled.vx=d.x*235;controlled.vy=d.y*235;
+ message="CARRINHO!";
+}
+function resolveDuels(){
+ if(ball.owner&&ball.owner.team==="red"){
+  let enemy=ball.owner;
+  let distance=dist(controlled,enemy);
   let toward=norm(enemy.x-controlled.x,enemy.y-controlled.y);
-  if(d.x*toward.x+d.y*toward.y>.15){
-   ball.owner=null;ball.x=enemy.x;ball.y=enemy.y;
-   ball.vx=d.x*170;ball.vy=d.y*170;message="DESARME! VOCÊ ROUBOU A BOLA!";
+  let facing=controlled.faceX*toward.x+controlled.faceY*toward.y;
+  if(distance<33&&facing>-.25&&!controlled.knocked&&!enemy.knocked){
+   possess(controlled);
+   message="ROUBADA AUTOMÁTICA!";
+  }
+ }
+ if(controlled.tackle>0){
+  for(let enemy of red){
+   if(enemy.keeper||enemy.knocked>0)continue;
+   let distance=dist(controlled,enemy);
+   let toward=norm(enemy.x-controlled.x,enemy.y-controlled.y);
+   let facing=controlled.slideX*toward.x+controlled.slideY*toward.y;
+   if(distance<38&&facing>.15){
+    enemy.knocked=.9;
+    enemy.vx=controlled.slideX*100;
+    enemy.vy=controlled.slideY*100;
+    if(ball.owner===enemy){
+     dropBall(enemy,controlled.slideX*190,controlled.slideY*190);
+     message="DESARME! O ADVERSÁRIO CAIU!";
+    }else{
+     message="CARRINHO CERTO!";
+    }
+    controlled.tackle=0;
+    break;
+   }
+  }
+  if(!ball.owner&&dist(controlled,ball)<29){
+   possess(controlled);
+   controlled.tackle=0;
+   message="VOCÊ RECUPEROU A BOLA!";
+  }
+ }
+ if(ball.owner&&ball.owner.team==="blue"&&ball.owner!==controlled){
+  for(let enemy of red){
+   if(enemy.keeper||enemy.knocked>0)continue;
+   if(dist(enemy,ball.owner)<25&&Math.random()<.025){
+    let victim=ball.owner;
+    dropBall(victim,enemy.team==="red"?-100:100,0);
+    possess(enemy);
+    break;
+   }
   }
  }
 }
 function userAI(dt){
- let d=direction();move(controlled,d.x,d.y,dt);
- controlled.tackle=Math.max(0,controlled.tackle-dt);
+ let d=direction();
+ move(controlled,d.x,d.y,dt);
 }
 function teammateAI(dt){
  for(let p of blue){
@@ -447,28 +509,35 @@ function teammateAI(dt){
   let index=blue.indexOf(p);
   let form=[[650,500],[560,720],[650,940],[900,720]][index-1];
   let tx=form[0]+(ball.x-1200)*.12,ty=form[1]+(ball.y-720)*.12;
-  if(ball.owner===controlled){tx=form[0]+150;ty=form[1]+(controlled.y-720)*.18}
-  else if(ball.owner&&ball.owner.team==="red"){
-   let chasers=blue.filter(q=>!q.keeper&&q!==controlled).sort((a,b)=>dist(a,ball)-dist(b,ball));
+  if(ball.owner===controlled){
+   tx=form[0]+150;ty=form[1]+(controlled.y-720)*.18;
+  }else if(ball.owner&&ball.owner.team==="red"){
+   let chasers=blue.filter(q=>!q.keeper&&q!==controlled&&!q.knocked).sort((a,b)=>dist(a,ball)-dist(b,ball));
    if(chasers.slice(0,2).includes(p)){tx=ball.x;ty=ball.y}
-  }else if(!ball.owner&&dist(p,ball)<160){tx=ball.x;ty=ball.y}
+  }else if(!ball.owner&&dist(p,ball)<160){
+   tx=ball.x;ty=ball.y;
+  }
   move(p,tx-p.x,ty-p.y,dt);
-  if(!ball.owner&&dist(p,ball)<p.r+ball.r+5)possess(p);
+  if(!ball.owner&&!p.knocked&&dist(p,ball)<p.r+ball.r+5)possess(p);
  }
 }
 function opponentAI(dt){
  for(let p of red){
   if(p.keeper)continue;
   let tx=ball.x,ty=ball.y;
-  if(ball.owner&&ball.owner.team==="red"){tx=p.x-100;ty=p.y+(ball.y-p.y)*.2}
+  if(ball.owner&&ball.owner.team==="red"){
+   tx=p.x-100;ty=p.y+(ball.y-p.y)*.2;
+  }
   move(p,tx-p.x,ty-p.y,dt);
-  if(!ball.owner&&dist(p,ball)<p.r+ball.r+5)possess(p);
+  if(!ball.owner&&!p.knocked&&dist(p,ball)<p.r+ball.r+5)possess(p);
   if(ball.owner===p&&p.x<700&&Math.random()<.012)release(p,450,100,720);
  }
 }
 function keeperAI(p,dt){
  p.saveCD=Math.max(0,p.saveCD-dt);
- let defendingBlue=p.team==="blue",goalX=defendingBlue?75:W-75;
+ if(ball.owner)return;
+ let defendingBlue=p.team==="blue";
+ let goalX=defendingBlue?75:W-75;
  let targetY=clamp(ball.y,GT+18,GB-18),targetX=goalX;
  let approaching=defendingBlue?ball.vx< -25&&ball.x<430:ball.vx>25&&ball.x>W-430;
  if(approaching&&Math.abs(ball.vx)>1){
@@ -479,61 +548,136 @@ function keeperAI(p,dt){
  if(!defendingBlue&&ball.x>W-420)targetX=clamp(ball.x,W-165,W-75);
  let oldSpeed=p.speed;p.speed=approaching?185:115;
  move(p,targetX-p.x,targetY-p.y,dt);p.speed=oldSpeed;
- if((approaching||(!ball.owner&&dist(p,ball)<65))&&dist(p,ball)<65&&p.saveCD<=0){
+ if((approaching||dist(p,ball)<65)&&dist(p,ball)<35&&p.saveCD<=0){
   p.saveCD=.85;ball.owner=null;
   let away=defendingBlue?1:-1,side=ball.y<p.y?-1:1;
-  ball.vx=away*250;ball.vy=side*180;message="GRANDE DEFESA DO GOLEIRO!";
+  ball.vx=away*250;ball.vy=side*180;
+  message="GRANDE DEFESA DO GOLEIRO!";
  }
 }
 function ballUpdate(dt){
  if(ball.owner){
   let p=ball.owner;
-  let d=p===controlled?direction():{x:p.team==="blue"?1:-1,y:0};
-  if(!d.x&&!d.y)d={x:p.team==="blue"?1:-1,y:0};
-  ball.x=p.x+d.x*24;ball.y=p.y+d.y*24+5;ball.vx=p.vx;ball.vy=p.vy;
+  let d=p===controlled?direction():{x:p.faceX,y:p.faceY};
+  if(!d.x&&!d.y)d={x:p.faceX,y:p.faceY};
+  ball.x=p.x+d.x*24;
+  ball.y=p.y+d.y*24+5;
+  ball.vx=p.vx;ball.vy=p.vy;
  }else{
-  ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
-  ball.vx*=Math.pow(.985,dt*60);ball.vy*=Math.pow(.985,dt*60);
-  if(ball.y<35||ball.y>H-35){ball.vy*=-.7;ball.y=clamp(ball.y,35,H-35)}
+  ball.x+=ball.vx*dt;
+  ball.y+=ball.vy*dt;
+  let friction=Math.pow(.992,dt*60);
+  ball.vx*=friction;ball.vy*=friction;
+  if(Math.hypot(ball.vx,ball.vy)<5){ball.vx=0;ball.vy=0}
+  if(ball.y<35||ball.y>H-35){
+   ball.vy*=-.72;
+   ball.y=clamp(ball.y,35,H-35);
+  }
   for(let p of [...blue,...red]){
-   if(!p.keeper&&!ball.owner&&dist(p,ball)<p.r+ball.r+3&&Math.hypot(ball.vx,ball.vy)<230)possess(p);
+   if(p.knocked>0||p.keeper||ball.owner)continue;
+   let dx=ball.x-p.x,dy=ball.y-p.y;
+   let distance=Math.hypot(dx,dy);
+   let min=p.r+ball.r;
+   if(distance<min+5){
+    let speed=Math.hypot(ball.vx,ball.vy);
+    if(speed<430){
+     possess(p);
+     if(p===controlled)message="BOLA DOMINADA!";
+    }else if(distance>0){
+     let n=norm(dx,dy);
+     let dot=ball.vx*n.x+ball.vy*n.y;
+     ball.vx-=1.45*dot*n.x;
+     ball.vy-=1.45*dot*n.y;
+     ball.x=p.x+n.x*(min+2);
+     ball.y=p.y+n.y*(min+2);
+    }
+   }
   }
  }
  if(ball.x<25&&ball.y>GT&&ball.y<GB){scoreB++;resetPositions();goalPause=1;message="GOL VERMELHO!"}
  if(ball.x>W-25&&ball.y>GT&&ball.y<GB){scoreA++;resetPositions();goalPause=1;message="GOL AZUL!"}
  if(ball.x<30||ball.x>W-30){
-  if(ball.y<GT||ball.y>GB){ball.vx*=-.7;ball.x=clamp(ball.x,30,W-30)}
+  if(ball.y<GT||ball.y>GB){
+   ball.vx*=-.7;ball.x=clamp(ball.x,30,W-30);
+  }
  }
 }
 function resetPositions(){
  ball.x=W/2;ball.y=H/2;ball.vx=0;ball.vy=0;ball.owner=null;
- blue.forEach((p,i)=>{p.x=[100,650,560,650,900][i];p.y=[720,500,720,940,720][i];p.vx=0;p.vy=0});
- red.forEach((p,i)=>{p.x=[2300,1750,1840,1750,1500][i];p.y=[720,500,720,940,720][i];p.vx=0;p.vy=0});
+ blue.forEach((p,i)=>{
+  p.x=[100,650,560,650,900][i];p.y=[720,500,720,940,720][i];
+  p.vx=0;p.vy=0;p.tackle=0;p.knocked=0;
+ });
+ red.forEach((p,i)=>{
+  p.x=[2300,1750,1840,1750,1500][i];p.y=[720,500,720,940,720][i];
+  p.vx=0;p.vy=0;p.tackle=0;p.knocked=0;
+ });
 }
 function update(dt){
  if(goalPause>0){goalPause-=dt;return}
- shotCD=Math.max(0,shotCD-dt);passCD=Math.max(0,passCD-dt);tackleCD=Math.max(0,tackleCD-dt);
- userAI(dt);teammateAI(dt);opponentAI(dt);
- keeperAI(blue[0],dt);keeperAI(red[0],dt);ballUpdate(dt);
- cameraUpdate();remaining=Math.max(0,remaining-dt);
+ shotCD=Math.max(0,shotCD-dt);
+ passCD=Math.max(0,passCD-dt);
+ tackleCD=Math.max(0,tackleCD-dt);
+ userAI(dt);
+ teammateAI(dt);
+ opponentAI(dt);
+ resolveDuels();
+ keeperAI(blue[0],dt);
+ keeperAI(red[0],dt);
+ ballUpdate(dt);
+ cameraUpdate();
+ remaining=Math.max(0,remaining-dt);
  document.getElementById("score").textContent=`AZUL ${scoreA} x ${scoreB} VERMELHO`;
  document.getElementById("clock").textContent=`${String(Math.floor(remaining)).padStart(2,"0")}:00`;
  document.getElementById("status").textContent=message;
  if(remaining<=0)finishMatch();
 }
 function render(){
- ctx.clearRect(0,0,VW,VH);ctx.save();
- ctx.translate(-camera.x,-camera.y);field();
- blue.forEach(drawPlayer);red.forEach(drawPlayer);drawBall();ctx.restore();
+ ctx.clearRect(0,0,VW,VH);
+ ctx.save();
+ ctx.translate(-camera.x,-camera.y);
+ field();
+ blue.forEach(drawPlayer);
+ red.forEach(drawPlayer);
+ drawBall();
+ ctx.restore();
 }
 function loop(now){
- let dt=Math.min((now-last)/1000,.035);last=now;
+ let dt=Math.min((now-last)/1000,.035);
+ last=now;
  if(matchRunning)update(dt);
  if(!document.getElementById("gameScreen").classList.contains("hidden"))render();
  requestAnimationFrame(loop);
 }
 
-/* CONTROLES */
+/* PARTIDA E CONTROLES */
+function startMatch(){
+ closeModal();
+ document.getElementById("lobby").classList.add("hidden");
+ document.getElementById("gameScreen").classList.remove("hidden");
+ document.getElementById("matchEnd").classList.add("hidden");
+ resetPositions();
+ scoreA=0;scoreB=0;remaining=90;
+ message="A partida começou!";
+ matchRunning=true;
+ cameraUpdate();
+}
+function returnLobby(){
+ matchRunning=false;
+ document.getElementById("matchEnd").classList.add("hidden");
+ document.getElementById("gameScreen").classList.add("hidden");
+ document.getElementById("lobby").classList.remove("hidden");
+ refreshProfile();
+}
+function finishMatch(){
+ if(!matchRunning)return;
+ matchRunning=false;
+ let reward="Você ganhou 35 XP e 35 moedas!";
+ document.getElementById("finalScore").textContent=`AZUL ${scoreA} x ${scoreB} VERMELHO`;
+ document.getElementById("rewardText").textContent=reward;
+ addProgress();
+ document.getElementById("matchEnd").classList.remove("hidden");
+}
 document.querySelectorAll("[data-dir]").forEach(btn=>{
  let dir=btn.dataset.dir;
  btn.addEventListener("pointerdown",e=>{
