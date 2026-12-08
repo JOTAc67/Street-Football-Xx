@@ -107,6 +107,11 @@ button{font:inherit;border:0;cursor:pointer;color:white;touch-action:none}
 <div id="matchEnd"><div class="card"><h2>FIM DE PARTIDA</h2><div id="finalScore">0 - 0</div><p id="rewardText">+35 XP • +35 moedas</p><button onclick="returnLobby()">VOLTAR AO LOBBY</button></div></div>
 
 <script>
+$('btnJogar').addEventListener('click', startMatch);
+$('btnLoja').addEventListener('click', openShop);
+$('btnEditar').addEventListener('click', openEditor);
+$('btnCarreira').addEventListener('click', showProfile);
+$('btnAjuda').addEventListener('click', showHelp);
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d');
 const W=900,H=540,F={x:28,y:28,w:844,h:484};
